@@ -1,0 +1,762 @@
+
+
+#[include ui_settings.cfg]
+[include mainsail.cfg]
+[include pruge.cfg]
+[include sample-bigtreetech-eddy.cfg]
+#[include caselight_led .cfg]
+[include bigtreetech-ebb-sb-canbus-v1.0.cfg]
+[include macros.cfg]
+[include stealthburner_leds.cfg]
+
+
+
+
+[mcu]
+##	[X in MOTOR0] - B Motor
+##	[Y in MOTOR1] - A Motor
+##	[E in MOTOR6] - Extruder
+##	Obtain definition by "ls -l /dev/serial/by-id/" then unplug to verify
+##--------------------------------------------------------------------
+serial:  /dev/serial/by-id/usb-Klipper_stm32f446xx_360015000C50315939343520-if00
+#restart_method: command
+[mcu mmu]
+canbus_uuid: c229e13fc3a0
+canbus_interface: can0
+
+[mcu mmu1]
+canbus_uuid: 925c3a39a60f
+canbus_interface: can0
+
+##--------------------------------------------------------------------
+[printer]
+kinematics: corexy
+max_velocity: 350          # Max 350
+max_accel: 4500         # Max 4500, or 4000 for safe margin. Change to 10000 for input shaping tests, which are run BEFORE acceleration tests. Update value accordingly
+#max_accel_to_decel: 10000   # Use this line while running input shaping tests and comment out once completed. Default is 0.5 * max_accel
+max_z_velocity:15         # Max 15 for 12V TMC Drivers, can increase for 24V
+max_z_accel: 350
+square_corner_velocity: 5  # Do not increase if input shaping or PA are enabled.  Reduces excessing smoothing in prints
+
+
+[virtual_sdcard]
+path: ~/printer_data/gcodes
+
+[display_status]
+
+[pause_resume]
+
+
+[output_pin PW_OFF]
+# Define output pin to power supply off
+pin: PE11
+value: 1 # Maintain power supply on
+
+[gcode_macro PW_OFF_PRINTER]
+description: Shutdown 24V power supply
+gcode: 
+  SET_PIN PIN=PW_OFF VALUE=0
+
+
+
+  
+[gcode_macro M81]
+gcode:
+ TEMPERATURE_WAIT SENSOR=extruder MINIMUM=0 MAXIMUM=45
+ SET_PIN PIN=PW_OFF VALUE=0
+
+[exclude_object]
+
+
+[adxl345]
+cs_pin: EBBCan: PB12
+spi_software_sclk_pin: EBBCan: PB10
+spi_software_mosi_pin: EBBCan: PB11
+spi_software_miso_pin: EBBCan: PB2
+axes_map: z,-y,x
+
+[resonance_tester]
+probe_points: 80, 75, 20
+accel_chip: adxl345
+
+[input_shaper]
+damping_ratio_x: 0.001
+damping_ratio_y: 0.001
+#shaper_type_x = mzv
+#shaper_freq_x = 35
+#shaper_type_y = mzv
+#shaper_freq_y = 35
+
+[skew_correction]
+
+#SET_SKEW XY=140.4,140.2,99.4
+
+
+#SET_SKEW XY=140.4,140.2,99.4 XZ=140.4,140.4,99.8 YZ=140.4,140.4,99.4
+
+#SKEW_PROFILE SAVE=my_skew_profile
+
+#SKEW_PROFILE SAVE=my_skew_profile
+
+#SKEW_PROFILE LOAD=my_skew_profile
+
+#SKEW_PROFILE REMOVE=my_skew_profile
+
+
+#####################################################################
+# 	X/Y Stepper Settings
+#####################################################################
+
+## X Stepper on MOTOR0(B Motor)
+[stepper_x]
+step_pin: PF13
+dir_pin: !PF12
+enable_pin: !PF14
+rotation_distance: 40
+microsteps: 32
+full_steps_per_rotation:200  #set to 400 for 0.9 degree stepper
+endstop_pin: EBBCan: PB6
+position_min: 0
+##--------------------------------------------------------------------
+
+
+
+##	Uncomment for 300mm build
+position_endstop: 314
+position_max: 315
+
+
+##--------------------------------------------------------------------
+homing_speed: 25   #Max 100
+homing_retract_dist: 1
+homing_positive_dir: true
+
+##	Make sure to update below for your relevant driver (2208 or 2209)
+[tmc2209 stepper_x]
+uart_pin: PC4
+interpolate: True
+run_current: 0.80
+hold_current: 0.60 
+sense_resistor: 0.110
+stealthchop_threshold: 400 #0
+
+## Y Stepper on MOTOR1 (A Motor)
+[stepper_y]
+step_pin: PG0
+dir_pin: !PG1
+enable_pin: !PF15
+rotation_distance: 40
+microsteps: 32
+full_steps_per_rotation:200  #set to 400 for 0.9 degree stepper
+endstop_pin: PG9
+position_min: 0
+##--------------------------------------------------------------------
+
+
+
+##	Uncomment for 300mm build
+position_endstop: 308
+position_max: 309
+
+
+
+##--------------------------------------------------------------------
+homing_speed: 25  #Max 100
+homing_retract_dist: 5
+homing_positive_dir: true
+
+##	Make sure to update below for your relevant driver (2208 or 2209)
+[tmc2209 stepper_y]
+uart_pin: PD11
+interpolate: True
+run_current: 0.80
+hold_current: 0.60 
+sense_resistor: 0.110
+stealthchop_threshold: 400 #0
+ 
+#####################################################################
+#   Z Stepper Settings – FINAL, FIXED, READY TO USE
+#####################################################################
+
+# ================================================================
+# Z0 – FRONT‑LEFT  (bio stepper_z3)
+# ================================================================
+[stepper_z]
+step_pin: PC13
+dir_pin: PF0
+enable_pin: !PF1
+rotation_distance: 8
+microsteps: 32
+endstop_pin: probe:z_virtual_endstop
+position_max: 260
+position_min: -2.5
+homing_speed: 30.0
+second_homing_speed: 5
+homing_retract_dist: 3
+
+[tmc2209 stepper_z]
+uart_pin: PE4
+interpolate: false
+run_current: 0.70
+hold_current: 0.50
+sense_resistor: 0.110
+stealthchop_threshold: 400
+
+
+# ================================================================
+# Z1 – BACK‑LEFT  (bio stepper_z2)
+# ================================================================
+[stepper_z1]
+step_pin: PF9
+dir_pin: PF10
+enable_pin: !PG2
+rotation_distance: 8
+microsteps: 32
+
+[tmc2209 stepper_z1]
+uart_pin: PF2
+interpolate: false
+run_current: 0.70
+hold_current: 0.50
+sense_resistor: 0.110
+stealthchop_threshold: 400
+
+
+# ================================================================
+# Z2 – BACK‑RIGHT  (bio stepper_z1)
+# ================================================================
+[stepper_z2]
+step_pin: PG4
+dir_pin: PC1
+enable_pin: !PA0
+rotation_distance: 8
+microsteps: 32
+
+[tmc2209 stepper_z2]
+uart_pin: PC7
+interpolate: false
+run_current: 0.70
+hold_current: 0.50
+sense_resistor: 0.110
+stealthchop_threshold: 400
+
+
+# ================================================================
+# Z3 – FRONT‑RIGHT  (bio stepper_z)
+# ================================================================
+[stepper_z3]
+step_pin: PF11
+dir_pin: PG3
+enable_pin: !PG5
+rotation_distance: 8
+microsteps: 32
+
+[tmc2209 stepper_z3]
+uart_pin: PC6
+interpolate: false
+run_current: 0.70
+hold_current: 0.50
+sense_resistor: 0.110
+stealthchop_threshold: 400
+#####################################################################
+#   Extruder
+#####################################################################
+
+#####################################################################
+
+[extruder]
+step_pin: EBBCan:PD0
+dir_pin: !EBBCan:PD1
+enable_pin: !EBBCan:PD2
+gear_ratio: 50:10            #BMG Gear Ratio
+microsteps: 32
+full_steps_per_rotation: 200    #200 for 1.8 degree, 400 for 0.9 degree
+rotation_distance: 22.6789511
+nozzle_diameter: 0.400
+filament_diameter: 1.750
+heater_pin: EBBCan:PB13
+sensor_type: EPCOS 100K B57560G104F
+sensor_pin: EBBCan:PA3
+#control: pid
+#pid_Kp: 21.527
+#pid_Ki: 1.063
+#pid_Kd: 108.982
+min_temp: 0
+max_temp: 280
+min_extrude_temp: 170
+##  Try to keep pressure_advance below 1.0
+pressure_advance: 0.10625
+##  Default is 0.040, leave stock
+pressure_advance_smooth_time: 0.035 
+max_extrude_cross_section: 5
+max_extrude_only_distance: 400.0
+
+
+
+[tmc2240 extruder]
+cs_pin: EBBCan: PA15
+spi_software_sclk_pin: EBBCan:PB10
+spi_software_mosi_pin: EBBCan:PB11
+spi_software_miso_pin: EBBCan:PB2
+driver_TPFD: 0
+run_current: 0.5
+stealthchop_threshold: 999999
+#   The velocity (in mm/s) to set the "stealthChop" threshold to. When
+#   set, "stealthChop" mode will be enabled if the stepper motor
+#   velocity is below this value. The default is 0, which disables
+#   "stealthChop" mode.
+driver_IHOLDDELAY: 8
+driver_IRUNDELAY: 2
+#driver_TPOWERDOWN: 10
+driver_TBL: 3
+driver_TOFF: 4
+driver_HEND: 3
+driver_HSTRT: 4
+#driver_FD3: 0
+#driver_CHM: 0
+#driver_VHIGHFS: 0
+#driver_VHIGHCHM: 0
+#driver_DISS2G: 0
+#driver_DISS2VS: 1
+driver_PWM_AUTOSCALE: True
+driver_PWM_AUTOGRAD: True
+#driver_PWM_FREQ: 2
+#driver_FREEWHEEL: 0
+driver_PWM_GRAD: 12
+driver_PWM_OFS: 40
+driver_PWM_REG: 15
+driver_PWM_LIM: 12
+driver_SGT: 30
+driver_SEMIN: 2
+#driver_SEUP: 3
+driver_SEMAX: 8
+#driver_SEDN: 2
+#driver_SEIMIN: 0
+#driver_SFILT: 1
+#driver_SG4_ANGLE_OFFSET: 1
+#   Set the given register during the configuration of the TMC2240
+#   chip. This may be used to set custom motor parameters. The
+#   defaults for each parameter are next to the parameter name in the
+#   above list.
+diag0_pin: EBBCan: PB3
+
+
+# Call this macro in the begining of your print_start !
+[gcode_macro configure_extruder]
+gcode:
+  SET_TMC_FIELD STEPPER=extruder FIELD=pwm_meas_sd_enable VALUE=1
+  SET_TMC_FIELD STEPPER=extruder FIELD=sg4_filt_en VALUE=1
+  SET_TMC_FIELD STEPPER=extruder FIELD=freewheel VALUE=1
+  SET_TMC_FIELD STEPPER=extruder FIELD=SG4_THRS VALUE=10
+  SET_TMC_FIELD STEPPER=extruder FIELD=IHOLD VALUE=0
+  SET_TMC_FIELD STEPPER=extruder FIELD=THIGH VELOCITY=50
+  SET_TMC_FIELD STEPPER=extruder FIELD=TCOOLTHRS VALUE=4000
+  SET_TMC_FIELD STEPPER=extruder FIELD=TPWMTHRS VELOCITY=1
+  SET_TMC_FIELD STEPPER=extruder FIELD=OVERTEMPPREWARNING_VTH VALUE=2885 # 7.7 * 100 C + 2038
+  {% set v = (24.7/0.009732)|int %}
+  SET_TMC_FIELD STEPPER=extruder FIELD=OVERVOLTAGE_VTH VALUE={ v }
+
+
+
+#####################################################################
+# 	Bed Heater
+#####################################################################
+
+[heater_bed]
+##	SSR Pin - BED_OUT
+heater_pin: PA1
+sensor_type: ATC Semitec 104GT-2  #Generic 3950
+sensor_pin: PF3
+##	Adjust Max Power so your heater doesn't warp your bed
+max_power: 1.0
+min_temp: 0
+max_temp: 120
+#control: pid
+#pid_kp: 58.437
+#pid_ki: 2.347
+#pid_kd: 363.769
+
+#####################################################################
+# 	Probe
+#####################################################################
+
+[probe_eddy_current btt_eddy]
+sensor_type: ldc1612
+#z_offset: 2.38
+#i2c_address:
+i2c_mcu: eddy  # This value is good for the Eddy USB but would need to be adjusted for the Eddy Coil according to the MCU you have used.
+i2c_bus: i2c0f # This value is good for the Eddy USB but would need to be adjusted for the Eddy Coil according to the I2C bus you have used.
+# Measure the offsets below using the method described here: https://www.klipper3d.org/Probe_Calibrate.html#calibrating-probe-x-and-y-offsets
+# For a standard Voron stealthburner X carriage mount there should be no need to change the defaults below.
+x_offset: -45
+y_offset: 6.25
+#data_rate: 500
+
+# This section is only relevant for Eddy USB. Comment it out for Eddy Coil.
+[temperature_probe btt_eddy]
+sensor_type: Generic 3950
+sensor_pin: eddy:gpio26
+horizontal_move_z: 2
+
+[bed_mesh]
+horizontal_move_z: 2
+speed: 180
+mesh_min: 10, 10  # modify these according to the above guide. If the probe cannot reach then you will get a klipper error when trying to scan a bed mesh.
+mesh_max: 268,268 # modify these according to the above guide. If the probe cannot reach then you will get a klipper error when trying to scan a bed mesh.
+probe_count: 9,9
+algorithm: bicubic
+#scan_overshoot: 3  #uncomment this section if you still have room left over on the X axis for some scan overshoot to product smoother movements and more accurate scanning. Uncommenting this should be fine if you are using a standard voron mount.
+
+# Uncomment this if you are using Eddy as the probe AND the homing endstop
+[safe_z_home]
+home_xy_position: 150, 150 # Choose an X,Y position that is in the center of your bed. For a 300x300 machine that will be 150, 150. Use the same principle to calculate your bed center.
+z_hop: 10
+z_hop_speed: 60
+speed: 180
+#####################################################################
+# 	Homing and Gantry Adjustment Routines
+#####################################################################
+[idle_timeout]
+timeout: 1800
+
+
+
+[quad_gantry_level]
+##	Use QUAD_GANTRY_LEVEL to level a gantry.
+##	Min & Max gantry corners - measure from nozzle at MIN (0,0) and 
+##	MAX (250, 250), (300,300), or (350,350) depending on your printer size
+##	to respective belt positions
+
+#-------------------------------------------------------------------
+
+	
+##	Gantry Corners for 300mm Build
+##	Uncomment for 300mm build
+gantry_corners:
+	-60,-10
+	360,370
+##	Probe points
+points:
+	50,5
+	50,275
+	310,275
+	310,5
+
+
+
+#--------------------------------------------------------------------
+speed: 120
+horizontal_move_z: 10
+retries: 5
+retry_tolerance: 0.0075
+max_adjust: 10
+
+#####################################################################
+# 	Fan Control
+#####################################################################
+
+
+
+#[controller_fan Elektro]
+#pin: PD12
+#max_power:0.5
+#shutdown_speed:0.0
+#cycle_time:0.08
+#hardware_pwm:true
+#kick_start_time:0.5
+#off_below:0.3
+#fan_speed: 1.0
+#idle_timeout:0
+#heater: heater_bed
+
+
+#####################################################################
+# 	LED Control
+#####################################################################
+
+#[output_pin caselight]
+# Chamber Lighting - HE1 Connector (Optional)
+#pin: PA3
+#pwm:true
+#shutdown_value: 0
+#value:0.01
+#cycle_time: 0.01
+
+#[neopixel caselight]
+#pin: PA2
+#chain_count: 3
+#initial_RED: 0.1
+#initial_GREEN: 0.5
+#initial_BLUE: 0.0
+#color_order: RGB
+
+########################################
+# EXP1 / EXP2 (display) pins
+########################################
+
+[board_pins]
+aliases:
+    # EXP1 header
+    EXP1_1=PE8, EXP1_2=PE7,
+    EXP1_3=PE9, EXP1_4=PE10,
+    EXP1_5=PE12, EXP1_6=PE13,    # Slot in the socket on this side
+    EXP1_7=PE14, EXP1_8=PE15,
+    EXP1_9=<GND>, EXP1_10=<5V>,
+
+    # EXP2 header
+    EXP2_1=PA6, EXP2_2=PA5,
+    EXP2_3=PB1, EXP2_4=PA4,
+    EXP2_5=PB2, EXP2_6=PA7,      # Slot in the socket on this side
+    EXP2_7=PC15, EXP2_8=<RST>,
+    EXP2_9=<GND>, EXP2_10=<5V>
+
+#####################################################################
+# 	Displays
+#####################################################################
+
+
+
+#####################################################################
+# 	Macros
+#####################################################################
+
+
+
+[gcode_macro PRINT_START]
+#   Use PRINT_START for the slicer starting script - PLEASE CUSTOMISE THE SCRIPT
+gcode:
+    SKEW_PROFILE LOAD=my_skew 
+    M117 Homing...                 ; display message
+    G28
+    CLEAN_NOZZLE
+    QUAD_GANTRY_LEVEL
+    BED_MESH_CLEAR
+    BED_MESH_CALIBRATE
+    BED_MESH_PROFILE LOAD=default
+    G28
+    CLEAN_NOZZLE
+    ##  Uncomment for for your size printer:
+    #--------------------------------------------------------------------
+    ##  Uncomment for 250mm build
+    #G0 X125 Y125 Z30 F3600
+
+    ##  Uncomment for 300 build
+    #G0 X150 Y150 Z30 F3600
+
+    ##  Uncomment for 350mm build
+    #G0 X175 Y175 Z30 F3600
+    #--------------------------------------------------------------------
+
+   
+
+#[gcode_macro PRINT_END]
+#   Use PRINT_END for the slicer ending script - please customise for your slicer of choice
+#gcode:
+  #  M400                           ; wait for buffer to clear
+  #  G92 E0                         ; zero the extruder
+  #  G1 E-10.0 F3600                ; retract filament
+   # G91                            ; relative positioning
+   # G0 Z1.00 X20.0 Y20.0 F20000    ; move nozzle to remove stringing
+  #  TURN_OFF_HEATERS
+  #  M107                           ; turn off fan
+  #  G1 Z2 F3000                    ; move nozzle up 2mm
+  #  G90                            ; absolute positioning
+  #  G0  X125 Y250 F3600            ; park nozzle at rear
+  #  BED_MESH_CLEAR
+
+
+[gcode_macro PRINT_END]
+#   Use PRINT_END for the slicer ending script - please customize for your slicer of choice
+gcode:
+    SET_SKEW CLEAR=1
+    M400                           ; wait for buffer to clear
+    G92 E0                         ; zero the extruder
+    G1 E-4.0 F3600                 ; retract filament
+    G91                            ; relative positioning
+    #SET_SKEW CLEAR=1
+
+    #   Get Boundaries
+    {% set max_x = printer.configfile.config["stepper_x"]["position_max"]|float %}
+    {% set max_y = printer.configfile.config["stepper_y"]["position_max"]|float %}
+    {% set max_z = printer.configfile.config["stepper_z"]["position_max"]|float %}
+
+    #   Check end position to determine safe direction to move
+    {% if printer.toolhead.position.x < (max_x - 20) %}
+        {% set x_safe = 20.0 %}
+    {% else %}
+        {% set x_safe = -20.0 %}
+    {% endif %}
+
+    {% if printer.toolhead.position.y < (max_y - 20) %}
+        {% set y_safe = 20.0 %}
+    {% else %}
+        {% set y_safe = -20.0 %}
+    {% endif %}
+
+    {% if printer.toolhead.position.z < (max_z - 2) %}
+        {% set z_safe = 2.0 %}
+    {% else %}
+        {% set z_safe = max_z - printer.toolhead.position.z %}
+    {% endif %}
+
+    G0 Z{z_safe} F3600             ; move nozzle up
+    G0 X{x_safe} Y{y_safe} F20000  ; move nozzle to remove stringing
+    TURN_OFF_HEATERS
+    M107                           ; turn off fan
+    G90                            ; absolute positioning
+    G0 X60 Y{max_y-10} F3600          ; park nozzle at rear
+
+
+
+
+[gcode_macro M900]
+gcode:
+	# Parameters
+	{% set pa = params.K|float %}
+	SET_PRESSURE_ADVANCE ADVANCE={pa}
+
+[temperature_sensor Raspberry]
+sensor_type: temperature_host
+
+[temperature_sensor Chamber]
+sensor_type: Generic 3950
+sensor_pin: PF5
+
+[temperature_sensor mcu]
+sensor_type: temperature_mcu 
+sensor_mcu: mcu
+
+
+
+
+[gcode_macro LOAD_FILAMENT]
+gcode:
+   M83                            ; set extruder to relative
+   G1 E30 F1800                  ; quickly load filament to down bowden
+   G1 E20 F300                    ; slower extrusion for hotend path
+   G1 E10 F150                    ; prime nozzle with filament
+   M82                            ; set extruder to absolute
+
+
+[gcode_macro UNLOAD_FILAMENT]
+gcode:
+   M83                            ; set extruder to relative
+   G1 E10 F300                    ; extrude a little to soften tip
+   G1 E-65 F1800                 ; retract filament completely
+   M82                            ; set extruder to absolute
+
+
+# ============================================================
+#   AUTO-LOAD LOOP — proverava IN senzore svakih 0.2s
+# ============================================================
+
+## 	Thermistor Types
+##   "EPCOS 100K B57560G104F"
+##   "ATC Semitec 104GT-2"
+##   "NTC 100K beta 3950"
+##   "Honeywell 100K 135-104LAG-J01"
+##   "NTC 100K MGB18-104F39050L32" (Keenovo Heater Pad)
+##   "AD595"
+##   "PT100 INA826"
+
+#*# <---------------------- SAVE_CONFIG ---------------------->
+#*# DO NOT EDIT THIS BLOCK OR BELOW. The contents are auto-generated.
+#*#
+#*# [skew_correction my_skew]
+#*# xy_skew = 0.001425528273467105
+#*# xz_skew = 0.0
+#*# yz_skew = 0.0
+#*#
+#*# [heater_bed]
+#*# control = pid
+#*# pid_kp = 65.546
+#*# pid_ki = 2.428
+#*# pid_kd = 442.438
+#*#
+#*# [extruder]
+#*# control = pid
+#*# pid_kp = 38.444
+#*# pid_ki = 5.126
+#*# pid_kd = 72.084
+#*#
+#*# [input_shaper]
+#*# shaper_type_x = mzv
+#*# shaper_freq_x = 56.8
+#*# shaper_type_y = ei
+#*# shaper_freq_y = 60.8
+#*#
+#*# [probe_eddy_current btt_eddy]
+#*# reg_drive_current = 15
+#*# calibrate =
+#*# 	0.050000:3194662.828,0.090000:3194182.007,0.130000:3193701.927,
+#*# 	0.170000:3193214.205,0.210000:3192762.821,0.250000:3192307.313,
+#*# 	0.290000:3191860.721,0.330000:3191425.413,0.370000:3190986.214,
+#*# 	0.410000:3190567.557,0.450000:3190140.370,0.490000:3189723.256,
+#*# 	0.530000:3189300.560,0.570000:3188898.388,0.610000:3188525.008,
+#*# 	0.650000:3188125.917,0.690000:3187715.137,0.730000:3187368.956,
+#*# 	0.770000:3186997.617,0.810000:3186626.932,0.850000:3186269.916,
+#*# 	0.890000:3185913.512,0.930000:3185576.231,0.970000:3185232.439,
+#*# 	1.010000:3184866.410,1.050000:3184570.179,1.090000:3184232.649,
+#*# 	1.130000:3183916.703,1.170000:3183584.687,1.210000:3183309.202,
+#*# 	1.250000:3182988.587,1.290000:3182694.107,1.330000:3182353.758,
+#*# 	1.370000:3182094.569,1.410000:3181807.759,1.450000:3181523.260,
+#*# 	1.490000:3181240.639,1.530000:3180972.235,1.570000:3180713.310,
+#*# 	1.610000:3180445.295,1.650000:3180170.018,1.690000:3179929.263,
+#*# 	1.730000:3179678.888,1.770000:3179439.123,1.810000:3179173.867,
+#*# 	1.850000:3178958.598,1.890000:3178720.270,1.930000:3178479.066,
+#*# 	1.970000:3178247.398,2.010000:3178019.487,2.050000:3177802.642,
+#*# 	2.090000:3177578.325,2.130000:3177381.104,2.170000:3177152.341,
+#*# 	2.210000:3176944.397,2.250000:3176757.851,2.290000:3176520.456,
+#*# 	2.330000:3176341.006,2.370000:3176150.384,2.410000:3175954.708,
+#*# 	2.450000:3175745.146,2.490000:3175596.886,2.530000:3175376.047,
+#*# 	2.570000:3175213.873,2.610000:3175034.965,2.650000:3174862.583,
+#*# 	2.690000:3174695.542,2.730000:3174512.023,2.770000:3174339.509,
+#*# 	2.810000:3174189.388,2.850000:3174011.602,2.890000:3173883.671,
+#*# 	2.930000:3173694.917,2.970000:3173537.976,3.010000:3173384.709,
+#*# 	3.050000:3173234.519,3.090000:3173087.675,3.130000:3172945.128,
+#*# 	3.170000:3172782.599,3.210000:3172632.344,3.250000:3172493.541,
+#*# 	3.290000:3172344.639,3.330000:3172219.058,3.370000:3172080.576,
+#*# 	3.410000:3171949.693,3.450000:3171807.788,3.490000:3171699.217,
+#*# 	3.530000:3171578.285,3.570000:3171445.329,3.610000:3171316.366,
+#*# 	3.650000:3171203.284,3.690000:3171094.608,3.730000:3170943.694,
+#*# 	3.770000:3170839.770,3.810000:3170713.012,3.850000:3170611.093,
+#*# 	3.890000:3170509.976,3.930000:3170404.093,3.970000:3170295.778,
+#*# 	4.010000:3170193.946,4.050000:3170078.164
+#*# z_offset = 2.631
+#*#
+#*# [temperature_probe btt_eddy]
+#*# calibration_temp = 50.422580
+#*# drift_calibration =
+#*# 	3230548.505607, -571.932504, 3.353974
+#*# 	3220503.852277, -563.178944, 3.740199
+#*# 	3206496.050427, -344.863884, 2.128498
+#*# 	3197312.777391, -236.439453, 1.366578
+#*# 	3190874.749551, -183.539631, 1.062052
+#*# 	3185050.093205, -118.087465, 0.617886
+#*# 	3179212.500705, -19.767833, -0.191232
+#*# 	3176050.560866, 2.079070, -0.313079
+#*# 	3174677.969722, -27.108506, 0.025373
+#*# drift_calibration_min_temp = 48.372845331170396
+#*#
+#*# [bed_mesh default]
+#*# version = 1
+#*# points =
+#*# 	0.450885, 0.365922, 0.245232, 0.108936, 0.086788, 0.132825, 0.185874, 0.291802, 0.458271
+#*# 	0.420498, 0.251220, 0.103358, -0.007750, -0.019613, -0.015255, 0.093577, 0.173566, 0.337958
+#*# 	0.426313, 0.259093, 0.112809, -0.011796, -0.040287, -0.036302, 0.034109, 0.151199, 0.343182
+#*# 	0.446731, 0.257201, 0.145857, 0.014027, -0.012565, -0.018713, 0.064868, 0.166405, 0.324194
+#*# 	0.453728, 0.267641, 0.155157, 0.017780, -0.016161, -0.033719, 0.049567, 0.162998, 0.337267
+#*# 	0.464521, 0.268934, 0.145382, 0.015820, -0.014768, -0.033969, 0.053746, 0.159771, 0.331885
+#*# 	0.527672, 0.333016, 0.213656, 0.070726, 0.042287, 0.026724, 0.119303, 0.235424, 0.416034
+#*# 	0.580148, 0.374909, 0.248447, 0.133793, 0.115056, 0.093789, 0.187008, 0.287280, 0.473509
+#*# 	0.562475, 0.373359, 0.264851, 0.141542, 0.114519, 0.120906, 0.215425, 0.341692, 0.543237
+#*# x_count = 9
+#*# y_count = 9
+#*# mesh_x_pps = 2
+#*# mesh_y_pps = 2
+#*# algo = bicubic
+#*# tension = 0.2
+#*# min_x = 10.0
+#*# max_x = 268.0
+#*# min_y = 10.0
+#*# max_y = 268.0
